@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>ПИЛОТ — симулятор жизни</title>
+<style>
+  :root{
+    --bg:#050914; --bg2:#0b1f36; --card:#0c1728e8; --card2:#132b49e8;
+    --text:#f3f8ff; --muted:#9fb4cc; --line:#2d4b6f; --accent:#64d9ff;
+    --good:#70f3a2; --bad:#ff7575; --warn:#ffd36a; --shadow:#000a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:radial-gradient(circle at 30% 0%,#193e68 0%,#081323 45%,#03060d 100%);}
+  body{min-height:100svh;padding:env(safe-area-inset-top) 13px env(safe-area-inset-bottom);overflow-x:hidden;}
+  #app{width:100%;max-width:540px;margin:0 auto;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:16px 0 18px;}
+  .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;}
+  .logo{font-weight:950;letter-spacing:.5px;font-size:17px;text-transform:uppercase}.badge{border:1px solid var(--line);border-radius:999px;padding:6px 9px;color:var(--muted);font-size:12px;background:#07101ecc;white-space:nowrap}
+  .card{position:relative;overflow:hidden;border:1px solid var(--line);background:linear-gradient(180deg,var(--card2),var(--card));border-radius:28px;box-shadow:0 24px 70px var(--shadow);padding:18px;}
+  .card:before{content:"";position:absolute;right:-90px;top:-90px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#64d9ff33,transparent 68%);pointer-events:none}.card:after{content:"";position:absolute;left:-130px;bottom:-130px;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle,#ffffff12,transparent 70%);pointer-events:none}
+  .inside{position:relative;z-index:1}.hero{padding:10px 2px;text-align:left}.title{font-size:45px;line-height:.95;margin:0 0 8px;font-weight:1000;letter-spacing:1px}.subtitle{font-size:18px;color:#d7eaff;margin:0 0 14px;font-weight:750}.quote{border-left:3px solid var(--accent);padding-left:12px;color:#d5e8fb;line-height:1.42;margin:16px 0}
+  h1,h2{margin:0 0 10px} h2{font-size:22px;line-height:1.1}.story{white-space:pre-line;line-height:1.47;font-size:17px;color:#eaf4ff;margin:10px 0}.muted{color:var(--muted)}.small{font-size:13px}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+  input{width:100%;border:1px solid #3f648f;border-radius:16px;background:#06101f;color:var(--text);padding:15px 14px;font-size:17px;outline:none;margin:8px 0 12px;box-shadow:inset 0 0 0 1px #0004}input:focus{border-color:var(--accent)}
+  .choices{display:grid;gap:10px;margin-top:16px}button{width:100%;border:1px solid #3b5f88;background:linear-gradient(180deg,#203e62,#142841);color:var(--text);border-radius:17px;padding:14px 14px;font-size:16px;font-weight:800;text-align:left;box-shadow:0 8px 20px #0005;cursor:pointer}button:active{transform:scale(.985)}button.primary{text-align:center;background:linear-gradient(180deg,#1d7897,#164765);border-color:#77ddff}button.ghost{background:#071321aa;color:#cfe0f4}button.danger{background:linear-gradient(180deg,#642738,#35131f);border-color:#9a3b3b}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0}.stat{border:1px solid var(--line);border-radius:15px;background:#06111fcc;text-align:center;padding:8px 4px}.stat b{display:block;font-size:17px}.stat span{display:block;font-size:10px;color:var(--muted);margin-top:2px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.meter{font-size:12px;color:var(--muted)}.track{height:7px;border-radius:999px;background:#07111f;border:1px solid #243d5a;margin-top:4px;overflow:hidden}.fill{height:100%;background:linear-gradient(90deg,#64d9ff,#70f3a2);width:50%}.log{max-height:110px;overflow:auto;border-top:1px solid var(--line);padding-top:10px;margin-top:13px;color:var(--muted);font-size:12.5px;line-height:1.35}.row{display:flex;gap:8px}.row button{flex:1;text-align:center;padding:12px 9px;font-size:14px}.tag{display:inline-block;border:1px solid #41617f;border-radius:999px;padding:4px 8px;margin:3px 4px 0 0;color:#c9d9e9;font-size:12px;background:#07132188}.fade{animation:fade .22s ease}@keyframes fade{from{opacity:.25;transform:translateY(5px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar"><div class="logo">✈️ PILOT</div><div class="badge" id="chapter">Главное меню</div></div>
+  <div class="card"><div class="inside fade" id="screen"></div></div>
+</div>
+<script>
+'use strict';
+const SAVE_KEY = 'pilot_life_quest_v2_save';
+const $ = s => document.querySelector(s);
+let game = null;
+
+const endings = {
+  academyFail:'Ты не поступил в академию. Самолётам стало чуть безопаснее.',
+  expelled:'Академия закончилась. Не всё в жизни можно решить харизмой.',
+  dead:'Очень плохой финал. Авиация не любит понты.',
+  grounded:'Тебя не допустили к первому полёту. Это не смерть мечты, но серьёзный удар.',
+  pass:'Ты допущен к первому вылету. Впереди ещё большая жизнь.'
+};
+
+function rnd(){ return Math.random(); }
+function chance(p){ return rnd() < p; }
+function clamp(n,min=0,max=9){ return Math.max(min, Math.min(max, n)); }
+function safeName(){ return (game && game.name) ? game.name : 'Курсант'; }
+function save(){ try{ if(game) localStorage.setItem(SAVE_KEY, JSON.stringify(game)); }catch(e){} }
+function load(){ try{ const s=localStorage.getItem(SAVE_KEY); if(!s) return false; game=JSON.parse(s); return !!game && !!game.stats; }catch(e){ return false; } }
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+function addLog(t){ if(!game.log) game.log=[]; game.log.unshift(t); game.log=game.log.slice(0,10); save(); }
+function change(d){ for(const k in d){ game.stats[k]=clamp((game.stats[k]||0)+d[k]); } save(); }
+function setFlag(k,v=true){ game.flags[k]=v; save(); }
+function fatigue(){ return game.stats.stress + Math.max(0,4-game.stats.health); }
+function score(){ const s=game.stats; return s.knowledge+s.discipline+s.health+s.reputation-s.stress+(game.flags.mentor?1:0)+(game.flags.logbook?1:0); }
+function esc(str){ return String(str).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+
+function newGame(name){
+  game = { name: (name || 'Курсант').trim().slice(0,22) || 'Курсант', day:1, scene:'admission',
+    stats:{knowledge:1,discipline:1,health:4,money:2,reputation:1,stress:1,luck:1},
+    flags:{mentor:false,logbook:false,leila:false,rustam:false,coffee:false,warning:false,secret:false,simPassed:false,crackReported:false},
+    log:[]
+  };
+  addLog(`${safeName()} пришёл к воротам лётной академии.`);
+  admission();
+}
+
+function statsHtml(){ const s=game.stats; return `<div class="stats">
+  <div class="stat"><b>${s.knowledge}</b><span>знания</span></div><div class="stat"><b>${s.discipline}</b><span>дисципл.</span></div><div class="stat"><b>${s.health}</b><span>здоровье</span></div><div class="stat"><b>${s.reputation}</b><span>репутац.</span></div><div class="stat"><b>${s.luck}</b><span>удача</span></div>
+</div><div class="meters"><div class="meter">Стресс<div class="track"><div class="fill" style="width:${s.stress*11}%"></div></div></div><div class="meter">Деньги<div class="track"><div class="fill" style="width:${s.money*22}%"></div></div></div></div>`; }
+function render(title,text,choices,extra=''){
+  save();
+  $('#chapter').textContent = `День ${game.day} • ${game.scene||'Академия'}`;
+  $('#screen').classList.remove('fade'); void $('#screen').offsetWidth; $('#screen').classList.add('fade');
+  $('#screen').innerHTML = `<h2>${title}</h2>${statsHtml()}${extra}<p class="story">${text}</p><div class="choices">${choices.map((c,i)=>`<button class="${c.cls||''}" onclick="${c.act}">${c.txt}</button>`).join('')}</div><div class="log">${(game.log||[]).map(x=>'• '+esc(x)).join('<br>')}</div><div class="row" style="margin-top:12px"><button class="ghost" onclick="menu()">Меню</button><button class="ghost" onclick="restartAsk()">Заново</button></div>`;
+}
+function menu(){
+  $('#chapter').textContent='Главное меню';
+  const hasSave = load();
+  $('#screen').innerHTML = `<div class="hero"><h1 class="title">ПИЛОТ</h1><p class="subtitle">Симулятор жизни</p><p class="quote">Каждое решение может изменить судьбу. От первого вопроса в академии — до первого вылета.</p><label class="muted small">Имя пилота</label><input id="pilotName" placeholder="Например: Ибрагим" maxlength="22" value="${hasSave?esc(game.name):''}"><div class="choices"><button class="primary" onclick="startFromInput()">Начать карьеру</button>${hasSave?'<button onclick="continueGame()">Продолжить сохранение</button>':''}<button class="ghost" onclick="about()">Что внутри?</button></div></div>`;
+}
+function startFromInput(){ const v = $('#pilotName').value || 'Курсант'; clearSave(); newGame(v); }
+function continueGame(){ if(load()){ route(game.scene); } else menu(); }
+function restartAsk(){ render('Начать заново?', 'Текущий прогресс будет удалён. Уверен?', [{txt:'Да, начать новую карьеру',act:'clearSave(); menu()',cls:'danger'}, {txt:'Нет, вернуться',act:'route(game.scene)',cls:'primary'}]); }
+function about(){ $('#screen').innerHTML = `<h2>Что это за игра</h2><p class="story">Короткий текстовый квест для iPhone: академия, случайные события, рискованные решения, скрытые флаги, сохранение в Safari и несколько концовок.</p><p><span class="tag">рандом</span><span class="tag">стресс</span><span class="tag">репутация</span><span class="tag">авиационная дисциплина</span></p><div class="choices"><button class="primary" onclick="menu()">Назад</button></div>`; }
+
+function route(scene){ const map={admission,morning,classroom,cafeteria,weatherExam,nightBefore,simulator,remedial,hangar,finalPrep,firstFlight}; (map[scene]||menu)(); }
+function end(title,text,type='expelled'){
+  clearSave();
+  $('#chapter').textContent='Финал';
+  $('#screen').innerHTML = `<h2>${title}</h2>${game?statsHtml():''}<p class="story ${type==='pass'?'good':'bad'}">${text}\n\n${endings[type]||''}</p><div class="choices"><button class="primary" onclick="menu()">В главное меню</button></div>${game?`<div class="log">${(game.log||[]).map(x=>'• '+esc(x)).join('<br>')}</div>`:''}`;
+}
+
+function admission(){ game.scene='admission'; game.day=1; save(); render('Вступительный вопрос', `${safeName()}, комиссия задаёт первый вопрос:\n\n«Зачем самолёту крыло?»`, [
+ {txt:'Чтобы создавать подъёмную силу',act:'admissionPass()',cls:'primary'},
+ {txt:'Чтобы красиво выглядеть в небе',act:`end('Не поступил','Комиссия молча закрыла папку. Красота важна, но физика важнее.','academyFail')`},
+ {txt:'Чтобы самолёт был легче воздуха',act:`end('Не поступил','Тебя поблагодарили и отправили домой. Это был очень быстрый сезон.','academyFail')`}
+]); }
+function admissionPass(){ change({knowledge:1,reputation:1}); addLog('Вступительный вопрос пройден. Академия открыла двери.'); morning(); }
+
+function morning(){ game.scene='morning'; game.day=3; save(); render('Будильник не сработал', `Первое важное занятие. До академии обычно 25 минут, до начала — 18.\n\nВ чате пишут: «Инструктор сегодня как гроза над Каспием».`, [
+ {txt:'Втопить газ и попытаться успеть',act:'speed()'},
+ {txt:'Ехать спокойно и честно опоздать',act:'late()'},
+ {txt:'Позвонить старосте и попросить прикрыть',act:'cover()'}
+]); }
+function speed(){ if(chance(.18)) return end('Авария','Ты решил выиграть 7 минут и проиграл всё. Машину занесло на мокром асфальте.','dead'); if(chance(.40)){ change({health:-1,discipline:-1,stress:2}); addLog('Мелкое ДТП у ворот академии. Живой, но стыдно.'); return render('Удар по самолюбию', 'Ты доехал, но с царапиной и трясущимися руками. Инструктор: «Пилот, который гонит на земле, опасен в воздухе».', [{txt:'Признать ошибку',act:'crashHonest()',cls:'primary'}, {txt:'Соврать, что тебя подрезали',act:'crashLie()'}]); } change({discipline:-1,stress:1,luck:1}); addLog('Ты успел, но сделал опасную фигню.'); classroom('Ты забежал за минуту до начала. Сердце работает как старый APU.'); }
+function late(){ change({discipline:1,reputation:-1,stress:-1}); addLog('Опоздал, но не рисковал жизнью.'); classroom('Ты вошёл позже всех. Инструктор сухо сказал: «Минус пунктуальность, плюс здравый смысл».'); }
+function cover(){ if(chance(.34)){ change({reputation:-1,discipline:-1,stress:1}); addLog('Староста прочитал твою просьбу вслух.'); classroom('Вся группа заржала. Инструктор — нет. Отличное начало, блин.'); } else { change({reputation:1,stress:-1}); setFlag('rustam'); addLog('Староста прикрыл тебя. Теперь ты должен услугу.'); classroom('Ты прошмыгнул в аудиторию почти незаметно. Почти.'); } }
+function crashHonest(){ change({discipline:2,reputation:1,stress:-1}); addLog('Ты честно признал ошибку.'); classroom('Инструктор неожиданно кивнул: «Запомни это. Честность в авиации — не украшение, а страховка».'); }
+function crashLie(){ if(chance(.45)) return end('Отчислен за ложь','Камера у ворот показала всё. Тебя отчислили не за ДТП, а за враньё.','expelled'); change({reputation:-2,discipline:-1,stress:1}); addLog('Ты соврал. Доказательств нет, но тебе больше не верят.'); classroom('Инструктор ничего не сказал. Просто записал что-то в блокнот. Это хуже крика.'); }
+
+function classroom(prefix){ game.scene='classroom'; game.day=4; save(); render('Чек-листы и характер', `${prefix}\n\nТема занятия — чек-листы. Рядом Рустам шепчет: «Главное красиво рулить. Бумажки для слабых».`, [
+ {txt:'Вести конспект и слушать',act:'note()'},
+ {txt:'Поржать с Рустамом',act:'joke()'},
+ {txt:'Спросить инструктора про реальные аварии',act:'askCrash()'}
+]); }
+function note(){ change({knowledge:2,discipline:1,stress:1}); setFlag('logbook'); addLog('Ты начал нормальный конспект.'); cafeteria(); }
+function joke(){ if(chance(.30)){ change({reputation:-1,discipline:-1,stress:1}); addLog('Инструктор поймал вас на шутках.'); } else { change({reputation:1,stress:-1}); setFlag('rustam'); addLog('Группа считает тебя своим.'); } cafeteria(); }
+function askCrash(){ change({knowledge:1,reputation:2,stress:1}); setFlag('mentor'); addLog('Инструктор запомнил твой серьёзный вопрос.'); cafeteria('Инструктор рассказал историю, после которой в аудитории стало тихо.'); }
+
+function cafeteria(prefix=''){ game.scene='cafeteria'; game.day=8; save(); render('Столовая', `${prefix}\n\nВ столовой Рустам предлагает спор на деньги: кто быстрее назовёт части крыла. В углу Лейла учит метео. За окном ливень.`, [
+ {txt:'Пойти к Лейле и учить погоду',act:'leila()'},
+ {txt:'Принять спор Рустама',act:'bet()'},
+ {txt:'Взять энергетик и отдохнуть',act:'drink()'}
+]); }
+function leila(){ change({knowledge:2,reputation:1,stress:1}); setFlag('leila'); addLog('Лейла объяснила грозы и сдвиг ветра.'); weatherExam(); }
+function bet(){ const p=.32+game.stats.knowledge*.07; if(chance(p)){ change({knowledge:1,money:1,reputation:1}); addLog('Ты выиграл спор у Рустама.'); } else { change({money:-1,reputation:-1,stress:1}); addLog('Рустам выиграл и купил шаурму за твои деньги.'); } weatherExam(); }
+function drink(){ setFlag('coffee'); if(chance(.25)){ change({health:-1,stress:2}); addLog('Энергетик устроил сердцу дискотеку.'); } else { change({stress:-1}); addLog('Ты немного выдохнул.'); } weatherExam(); }
+
+function weatherExam(){ game.scene='weatherExam'; game.day=15; save(); render('Мини-экзамен по погоде', `Вопрос:\n\n«На маршруте мощная кучево-дождевая облачность. Что делаешь?»`, [
+ {txt:'Обойти грозу стороной',act:'weatherOk()',cls:'primary'},
+ {txt:'Лететь через неё, зато быстрее',act:`end('Экзамен провален','Ты решил прошить грозу как герой боевика. Инструктор выключил симулятор и твою карьеру.','expelled')`},
+ {txt:'Довериться судьбе',act:`end('Экзамен провален','Судьба посмеялась. Комиссия тоже.','expelled')`}
+]); }
+function weatherOk(){ change({knowledge:1,discipline:1}); addLog('Погоду сдал. Грозу обходят, а не геройствуют.'); randomEventAfterWeather(); }
+function randomEventAfterWeather(){ const events=['lostBadge','hangoverRumor','oldCaptain']; window[events[Math.floor(rnd()*events.length)]](); }
+function lostBadge(){ render('Потерянный пропуск', `У выхода ты находишь пропуск инструктора. Можно вернуть сразу, а можно сфоткать «на всякий случай» — вдруг пригодится.`, [
+ {txt:'Вернуть сразу',act:'badgeReturn()',cls:'primary'}, {txt:'Сфоткать и вернуть',act:'badgePhoto()'}, {txt:'Оставить себе',act:'badgeKeep()'}]); }
+function badgeReturn(){ change({reputation:2,discipline:1}); addLog('Ты вернул пропуск. Инструктор это заметил.'); nightBefore(); }
+function badgePhoto(){ change({stress:1,discipline:-1}); setFlag('secret'); addLog('У тебя есть мутная фотка пропуска. Зачем — непонятно.'); nightBefore(); }
+function badgeKeep(){ if(chance(.55)) return end('Глупое отчисление','Пропуск нашли у тебя. Объяснения звучали жалко.','expelled'); change({luck:1,stress:2,reputation:-1}); addLog('Тебя не поймали, но это очень скользкая дорожка.'); nightBefore(); }
+function hangoverRumor(){ render('Слух про вечеринку', `Группа зовёт на вечеринку после зачёта. «Все будут, даже старшие курсы». Завтра рано тренажёр.`, [
+ {txt:'Не идти, лечь спать',act:'partyNo()',cls:'primary'}, {txt:'Зайти на часик',act:'partyHour()'}, {txt:'Уйти в отрыв',act:'partyHard()'}]); }
+function partyNo(){ change({health:1,discipline:1,stress:-1}); addLog('Ты пропустил вечеринку и выспался. Скучно, зато умно.'); nightBefore(); }
+function partyHour(){ if(chance(.35)){ change({health:-1,stress:1,reputation:1}); addLog('Часик стал тремя часами. Классика.'); } else { change({reputation:1,stress:-1}); addLog('Ты реально ушёл через час. Редчайший вид человека.'); } nightBefore(); }
+function partyHard(){ if(chance(.55)) return end('Минус карьера','Видео с твоим танцем на столе увидел инструктор. На следующий день ты пах перегаром. Всё.','expelled'); change({health:-2,reputation:1,stress:2,luck:1}); addLog('Ты выжил после вечеринки, но организм подал жалобу.'); nightBefore(); }
+function oldCaptain(){ render('Старый капитан', `У автомата с кофе сидит старый капитан. Он говорит: «Хочешь совет, который однажды спасёт тебе задницу?»`, [
+ {txt:'Сесть и слушать',act:'captainListen()',cls:'primary'}, {txt:'Вежливо отказаться — надо учить',act:'captainNo()'}, {txt:'Попросить рассказать самое жёсткое',act:'captainHard()'}]); }
+function captainListen(){ change({knowledge:1,discipline:1,reputation:1}); setFlag('mentor'); addLog('Старый капитан рассказал про дисциплину и страх.'); nightBefore(); }
+function captainNo(){ change({discipline:1,knowledge:1}); addLog('Ты выбрал учёбу вместо истории. Нормально.'); nightBefore(); }
+function captainHard(){ change({knowledge:2,stress:2,reputation:1}); setFlag('warning'); addLog('История капитана была жёсткой. Теперь ты спишь хуже, но думаешь лучше.'); nightBefore(); }
+
+function nightBefore(){ game.scene='nightBefore'; game.day=21; save(); render('Ночь перед симулятором', `Завтра большой симулятор. Рустам пишет: «Пойдём на набережную. Один часик».\n\nНа столе конспект. В голове — шум.`, [
+ {txt:'Учить процедуры',act:'nightStudy()'}, {txt:'Пойти с Рустамом',act:'walk()'}, {txt:'Спать. Мозг тоже часть самолёта',act:'sleep()',cls:'primary'}
+]); }
+function nightStudy(){ if(chance(.25)){ change({knowledge:2,health:-1,stress:2}); addLog('Ты переучился и пришёл уставшим.'); } else { change({knowledge:2,discipline:1,stress:1}); addLog('Процедуры улеглись в голове.'); } simulator(); }
+function walk(){ if(chance(.20)) return end('Не пришёл на симулятор','«Один часик» превратился в 4 утра, кальян и разбитый телефон. Тебя сняли с программы.','expelled'); if(chance(.45)){ change({reputation:1,health:-1,stress:1}); addLog('Прогулка затянулась. Ты недоспал.'); } else { change({stress:-2,reputation:1,luck:1}); addLog('Ты реально вернулся через час. Чудеса существуют.'); } simulator(); }
+function sleep(){ change({health:1,stress:-1,discipline:1}); addLog('Ты нормально поспал.'); simulator(); }
+
+function simulator(){ game.scene='simulator'; game.day=22; save(); render('Большой симулятор', `Кабина тёмная. Инструктор сзади молчит.\n\nНа разбеге загорается предупреждение. Рустам справа: «Да забей, наверное глюк».`, [
+ {txt:'Остановить взлёт и выполнить чек-лист',act:'simChecklist()',cls:'primary'}, {txt:'Продолжить взлёт',act:'simContinue()'}, {txt:'Спросить инструктора, что делать',act:'simAsk()'}
+]); }
+function simChecklist(){ const p=.42+(game.stats.knowledge+game.stats.discipline)*.055-(fatigue()*.025); if(chance(p)){ change({knowledge:1,discipline:1,reputation:2,stress:-1}); setFlag('simPassed'); addLog('Ты остановил взлёт и прошёл симулятор.'); hangar(); } else { change({stress:2,reputation:-1}); addLog('Решение было правильное, но ты запутался в чек-листе.'); remedial(); } }
+function simContinue(){ if(chance(.72)) return end('Виртуальная катастрофа','Ты продолжил взлёт с предупреждением. Инструктор выключил симулятор: «В реальности это были бы люди».','expelled'); change({reputation:-1,stress:2,luck:1}); addLog('Повезло: предупреждение ложное. Но инструктор недоволен.'); remedial(); }
+function simAsk(){ change({reputation:-1,stress:1}); addLog('Ты спросил инструктора и потерял инициативу.'); remedial(); }
+function remedial(){ game.scene='remedial'; game.day=25; save(); render('Дополнительная тренировка', `Тебя не выгнали, но поставили на пересдачу. Лейла предлагает помощь. Рустам говорит: «Просто выучи кнопки».`, [
+ {txt:'Разобрать ошибки с Лейлой',act:'leilaHelp()',cls:'primary'}, {txt:'Зазубрить кнопки без понимания',act:'buttons()'}, {txt:'Пойти к инструктору и честно попросить второй шанс',act:'mentorTalk()'}
+]); }
+function leilaHelp(){ change({knowledge:2,reputation:1,stress:-1}); setFlag('leila'); addLog('Лейла помогла понять систему.'); hangar(); }
+function buttons(){ if(chance(.42)) return end('Пересдача завалена','Ты знал кнопки, но не понимал логику. На пересдаче это всплыло сразу.','expelled'); change({knowledge:1,stress:1}); addLog('Кое-как прокатило, но фундамент слабый.'); hangar(); }
+function mentorTalk(){ change({discipline:1,reputation:2,stress:1}); setFlag('mentor'); addLog('Инструктор дал второй шанс за честность.'); hangar(); }
+
+function hangar(){ game.scene='hangar'; game.day=32; save(); render('Ночь в ангаре', `Поздно вечером механик показывает маленькую трещину на учебном самолёте:\n\n«Завтра первый ознакомительный. Бумаги уже подписаны. Не поднимай шум, а то всем будет геморрой».`, [
+ {txt:'Сообщить инструктору официально',act:'reportCrack()',cls:'primary'}, {txt:'Надавить на механика без шума',act:'pressureMechanic()'}, {txt:'Промолчать — взрослые знают лучше',act:'ignoreCrack()'}
+]); }
+function reportCrack(){ change({discipline:2,reputation:1,stress:1}); setFlag('crackReported'); addLog('Ты официально сообщил о трещине.'); finalPrep('Полёт перенесли. Позже выяснилось: дефект был реальный.'); }
+function pressureMechanic(){ if(chance(.25)) return end('Плохое молчание','Механик обиделся, ты официально не сообщил, самолёт подняли. После инцидента выяснили, что ты знал.','expelled'); if(chance(.55)){ change({reputation:1,stress:2}); addLog('Механик сам оформил дефект.'); finalPrep('Механик буркнул: «Ладно, пилот, ты прав».'); } else { change({reputation:2,discipline:1}); addLog('Ты убедил механика оформить дефект.'); finalPrep('Самолёт сняли с полёта без скандала.'); } }
+function ignoreCrack(){ if(chance(.60)) return end('Доверие умерло','Дефект нашли другие. Потом выяснили, что ты знал и промолчал.','expelled'); change({stress:2,reputation:-2,luck:1}); addLog('Повезло: отметина оказалась неопасной. Но внутри мерзко.'); finalPrep('Никто ничего не узнал. Кроме тебя самого.'); }
+
+function finalPrep(prefix){ game.scene='finalPrep'; game.day=40; save(); render('Перед первым вылетом', `${prefix}\n\nУтром возможен первый ознакомительный полёт. Что делаешь вечером?`, [
+ {txt:'Проверить документы, погоду, NOTAM и план',act:'docs()',cls:'primary'}, {txt:'Посмотреть фильм про пилотов для мотивации',act:'movie()'}, {txt:'Позвонить семье и спокойно выдохнуть',act:'family()'}
+]); }
+function docs(){ change({knowledge:1,discipline:2,stress:1}); addLog('Подготовился как взрослый.'); firstFlight(); }
+function movie(){ if(chance(.30)){ change({stress:2,health:-1}); addLog('Засмотрелся до ночи. Утром глаза красные.'); } else { change({reputation:1,stress:-1}); addLog('Фильм поднял мораль.'); } firstFlight(); }
+function family(){ change({stress:-2,health:1,reputation:1}); addLog('Разговор с семьёй вернул голову на место.'); firstFlight(); }
+
+function firstFlight(){ game.scene='firstFlight'; game.day=41; save(); const sc=score(); let text=`Утро. Перрон. Самолёт блестит после дождя.\n\nИнструктор даёт тебе папку: «Ну что, ${safeName()}, готов?»\n\n`; if(sc>=14){ text+='Ты спокоен. Проверяешь документы, ветер, топливо, мелочи. Инструктор улыбается уголком рта.\n\nТы допущен к первому вылету. Очень сильный старт.'; return end('Золотой допуск',text,'pass'); } if(sc>=9){ text+='Ты нервничаешь, но не разваливаешься. Пару раз тупишь, потом собираешься.\n\nИнструктор: «Полетим. Но я смотрю на тебя внимательно». '; return end('Допущен',text,'pass'); } text+='Ты пришёл с дырами в знаниях, усталостью и лишним стрессом. Инструктор закрывает папку: «Сегодня ты не летишь. Это не наказание. Это шанс не стать новостью». '; return end('Не допущен',text,'grounded'); }
+
+window.onerror=function(msg,src,line,col){ document.body.innerHTML='<pre style="white-space:pre-wrap;color:white;background:#111;padding:20px">Ошибка JS: '+msg+'\nСтрока: '+line+':'+col+'</pre>'; };
+menu();
+</script>
+</body>
+</html>
